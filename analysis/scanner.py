@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AEGIS local on-demand scanner using the installed ClamAV engine."""
 from __future__ import annotations
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, os, re, shutil, subprocess, sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -9,6 +9,56 @@ from typing import Any
 MAX_FILE_SIZE = "100M"
 MAX_CONTAINER_SCAN_SIZE = "500M"
 MAX_FILES_PER_CONTAINER = "10000"
+SIGNATURE_MAX_AGE_DAYS = 7
+
+def engine_metadata(executable: str) -> dict[str, Any]:
+    """Read ClamAV engine and signature database metadata without scanning."""
+    try:
+        result = subprocess.run(
+            [executable, "--version"], capture_output=True, text=True,
+            errors="replace", timeout=10, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"Could not read ClamAV version/signature metadata: {exc}") from exc
+    output = (result.stdout or result.stderr or "").strip()
+    if result.returncode != 0 or not output:
+        raise RuntimeError(f"ClamAV --version failed: {output or 'no diagnostic output'}")
+    match = re.match(r"ClamAV\s+([^/\s]+)(?:/(\d+)/(.*))?$", output)
+    if not match:
+        return {
+            "engine_version": None, "signature_database_version": None,
+            "signature_database_date": None, "signature_status": "unknown",
+            "signature_warning": "ClamAV version output could not be parsed; signature freshness is unknown.",
+            "version_output": output,
+        }
+    engine_version, database_version, date_text = match.groups()
+    database_date = None
+    signature_status = "unknown"
+    warning = "Signature database date could not be determined; update ClamAV signatures and verify their status."
+    if database_version and date_text:
+        try:
+            parsed = datetime.strptime(date_text.strip(), "%a %b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
+            database_date = parsed.isoformat()
+            age_days = (datetime.now(timezone.utc) - parsed).total_seconds() / 86400
+            if age_days < -1:
+                signature_status = "unknown"
+                warning = "Signature database timestamp is in the future; verify the system clock and ClamAV installation."
+            elif age_days > SIGNATURE_MAX_AGE_DAYS:
+                signature_status = "stale"
+                warning = f"Signature database is older than {SIGNATURE_MAX_AGE_DAYS} days; update it before relying on scan results."
+            else:
+                signature_status = "current"
+                warning = None
+        except ValueError:
+            pass
+    return {
+        "engine_version": engine_version,
+        "signature_database_version": database_version,
+        "signature_database_date": database_date,
+        "signature_status": signature_status,
+        "signature_warning": warning,
+        "version_output": output,
+    }
 
 def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
     supplied = target.expanduser()
@@ -20,6 +70,7 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
     executable = shutil.which("clamscan")
     if not executable:
         raise RuntimeError("ClamAV clamscan was not found. Install ClamAV, update its signatures, and ensure clamscan is available on PATH.")
+    metadata = engine_metadata(executable)
     engine_limit_seconds = min(timeout, 600)
     engine_limit_ms = engine_limit_seconds * 1000
     command = [
@@ -55,6 +106,7 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
         status = "no_threats_detected"
     return {
         "product": "AEGIS local scanner", "engine": "ClamAV",
+        **metadata,
         "engine_exit_code": result.returncode, "scanned_path": str(path),
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "status": status, "detections": detections,
@@ -67,7 +119,7 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
             "max_engine_scan_time_ms": engine_limit_ms,
         },
         "remediation": "none",
-        "note": "No detection means ClamAV reported none with the installed signatures; it does not prove the path is malware-free. A scan_incomplete result means one or more items exceeded configured scan limits."
+        "note": "No detection does not prove files are safe. Signature freshness is reported separately; stale or unknown signatures reduce confidence. A scan_incomplete result means one or more items exceeded configured scan limits."
     }
 
 def main() -> int:
