@@ -12,3 +12,6 @@ revoke all on schema aegis from anon,authenticated;grant usage on schema aegis t
 drop policy if exists membership_self_read on aegis.memberships;create policy membership_self_read on aegis.memberships for select to authenticated using(user_id=(select auth.uid()));
 drop policy if exists inspections_owner_read on aegis.inspections;create policy inspections_owner_read on aegis.inspections for select to authenticated using(owner_id=(select auth.uid()));
 drop policy if exists findings_owner_read on aegis.findings;create policy findings_owner_read on aegis.findings for select to authenticated using(owner_id=(select auth.uid()));
+
+drop policy if exists audit_admin_read on aegis.audit_events;
+create policy audit_admin_read on aegis.audit_events for select to authenticated using (exists (select 1 from aegis.memberships m where m.user_id=(select auth.uid()) and m.role='admin'));
