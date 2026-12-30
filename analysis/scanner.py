@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 MAX_FILE_SIZE = "100M"
-MAX_SCAN_SIZE = "500M"
-MAX_FILES = "10000"
+MAX_CONTAINER_SCAN_SIZE = "500M"
+MAX_FILES_PER_CONTAINER = "10000"
 
 def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
     supplied = target.expanduser()
@@ -20,12 +20,14 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
     executable = shutil.which("clamscan")
     if not executable:
         raise RuntimeError("ClamAV clamscan was not found. Install ClamAV, update its signatures, and ensure clamscan is available on PATH.")
-    engine_limit = min(timeout, 600)
+    engine_limit_seconds = min(timeout, 600)
+    engine_limit_ms = engine_limit_seconds * 1000
     command = [
         executable, "--infected", "--no-summary", "--recursive",
         "--alert-exceeds-max", f"--max-filesize={MAX_FILE_SIZE}",
-        f"--max-scansize={MAX_SCAN_SIZE}", f"--max-files={MAX_FILES}",
-        f"--max-scantime={engine_limit}", str(path),
+        f"--max-scansize={MAX_CONTAINER_SCAN_SIZE}",
+        f"--max-files={MAX_FILES_PER_CONTAINER}",
+        f"--max-scantime={engine_limit_ms}", str(path),
     ]
     try:
         result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout + 15, check=False)
@@ -33,21 +35,39 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
         raise RuntimeError(f"Scan exceeded the {timeout}-second safety limit.") from exc
     output = (result.stdout or "") + (result.stderr or "")
     detections = []
+    limits_exceeded = []
     for line in output.splitlines():
         if line.endswith(" FOUND") and ": " in line:
             file_name, verdict = line.rsplit(": ", 1)
-            detections.append({"path": file_name, "signature": verdict.removesuffix(" FOUND")})
+            signature = verdict.removesuffix(" FOUND")
+            item = {"path": file_name, "signature": signature}
+            if signature == "Heuristics.Limits.Exceeded":
+                limits_exceeded.append(item)
+            else:
+                detections.append(item)
     if result.returncode not in (0, 1):
         raise RuntimeError(f"ClamAV failed with exit code {result.returncode}: {output[-2000:].strip() or 'no diagnostic output'}")
+    if detections:
+        status = "threats_detected"
+    elif limits_exceeded:
+        status = "scan_incomplete"
+    else:
+        status = "no_threats_detected"
     return {
         "product": "AEGIS local scanner", "engine": "ClamAV",
         "engine_exit_code": result.returncode, "scanned_path": str(path),
         "completed_at": datetime.now(timezone.utc).isoformat(),
-        "status": "threats_detected" if detections else "no_threats_detected",
-        "detections": detections, "detection_count": len(detections),
-        "limits": {"max_file_size": MAX_FILE_SIZE, "max_total_scan_size": MAX_SCAN_SIZE, "max_files": MAX_FILES, "max_engine_scan_seconds": engine_limit},
+        "status": status, "detections": detections,
+        "detection_count": len(detections), "limits_exceeded": limits_exceeded,
+        "limits_exceeded_count": len(limits_exceeded),
+        "limits": {
+            "max_file_size": MAX_FILE_SIZE,
+            "max_container_scan_size": MAX_CONTAINER_SCAN_SIZE,
+            "max_files_per_container": MAX_FILES_PER_CONTAINER,
+            "max_engine_scan_time_ms": engine_limit_ms,
+        },
         "remediation": "none",
-        "note": "No detection means ClamAV reported none with the installed signatures; it does not prove the path is malware-free. Files beyond scan limits may not be fully inspected."
+        "note": "No detection means ClamAV reported none with the installed signatures; it does not prove the path is malware-free. A scan_incomplete result means one or more items exceeded configured scan limits."
     }
 
 def main() -> int:
@@ -70,7 +90,7 @@ def main() -> int:
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(rendered + os.linesep, encoding="utf-8")
         print(f"Report saved to: {destination}", file=sys.stderr)
-    return 1 if report["detection_count"] else 0
+    return 1 if report["detection_count"] or report["limits_exceeded_count"] else 0
 
 if __name__ == "__main__":
     raise SystemExit(main())
