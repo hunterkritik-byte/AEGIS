@@ -2,37 +2,49 @@
 
 **See the signal. Stay in control.**
 
-AEGIS is an early-stage, review-first security toolkit. The current release is a development preview, not a complete malware scanner or remediation product.
+AEGIS is a review-first security toolkit with an early on-demand local malware scan prototype. It is not a complete antivirus suite and does not provide real-time protection.
 
-## What exists today
+## Local malware scanning preview
+
+The repository includes a local scanner wrapper around the established ClamAV engine:
+
+- Scans only a file or folder explicitly selected by the operator.
+- Uses the installed ClamAV engine and its locally maintained signatures.
+- Produces a JSON report with detected signatures and scan metadata.
+- Does not delete, quarantine, repair, or upload files.
+- Requires ClamAV and current signatures to be installed separately.
+
+See [analysis/SCANNER.md](analysis/SCANNER.md) for installation requirements and usage. A clean result is not proof that a file is safe. Keep your existing endpoint protection enabled.
+
+## What else exists
 
 - Next.js website and Go API control-plane source.
-- Supabase schema for user roles, inspection requests, findings, and audit events, with row-level security enabled.
+- Supabase schema for roles, inspection requests, findings, and audit events.
 - Supabase Auth verification and role lookup in the Go API source.
-- A small Python evidence normalizer that computes SHA-256 and byte length only. It does **not** detect malware.
-- A documented contract for future user-authorized device agents.
+- Python evidence normalizer for SHA-256 and byte length.
+- Flutter workspace preview and documented device-agent contract.
 
 ## What is not ready
 
-- No public Windows, macOS, Linux, or Android installer has been released.
-- No native desktop or Android client is implemented yet.
-- Device-agent pairing and dispatch are not implemented.
-- The Python normalizer is not wired into the Go API job flow.
-- No malware-detection ruleset or remediation engine is shipped.
+- No real-time or always-on protection.
+- No automatic quarantine, cleanup, or file repair.
+- No native scanner integration inside the Flutter client.
+- No paired device-agent dispatch or Android protected-data inspection.
+- No signed production installers or independently validated antivirus release.
 
 ## Downloads
 
-When verified builds are published, they will be attached to [GitHub Releases](https://github.com/hunterkritik-byte/AEGIS/releases). The website's Downloads section points to the same release page. Do not download unofficial files from issue comments or third-party mirrors.
+Verified releases, when available, will be attached to [GitHub Releases](https://github.com/hunterkritik-byte/AEGIS/releases). Do not download unofficial files from issue comments or third-party mirrors.
 
 ## API configuration
 
 The Go API requires these Render environment variables (set them in the Render Dashboard; never commit their values):
 
-- `DATABASE_URL`: Supabase Postgres connection string, preferably using the pooler and a dedicated least-privilege database role.
-- `SUPABASE_URL`: project URL.
-- `SUPABASE_ANON_KEY`: publishable/anon key used only to verify bearer sessions through Supabase Auth.
+- DATABASE_URL: Supabase Postgres connection string, preferably using the pooler and a dedicated least-privilege database role.
+- SUPABASE_URL: project URL.
+- SUPABASE_ANON_KEY: public anon/publishable key used to verify bearer sessions through Supabase Auth.
 
-The API uses Supabase Auth to validate access tokens and the `aegis.memberships` table for roles: `viewer`, `analyst`, `operator`, and `admin`. New users default to `viewer`; an authorized project administrator must grant elevated roles. The API build currently needs its Go module checksums generated with `go mod tidy` (or a Render build command of `go mod tidy && go build -o aegis-api .`).
+The API uses Supabase Auth and the aegis.memberships table for viewer, analyst, operator, and admin roles. New users default to viewer.
 
 ## Platform principles
 
@@ -46,14 +58,16 @@ The API uses Supabase Auth to validate access tokens and the `aegis.memberships`
 
 Web app: Node.js 20+.
 
-```sh
-npm install
-cp .env.example .env.local
-npm run dev
-```
+    npm install
+    cp .env.example .env.local
+    npm run dev
 
-API: Go 1.23+ in `api/`.
+API: Go 1.23+ in api/.
 
-Python evidence normalizer: Python 3.10+ in `analysis/`; it requires `AEGIS_ENGINE_TOKEN` and should remain on a private network.
+Local scanner: Python 3.10+ and ClamAV with updated signatures. See analysis/SCANNER.md.
+
+Tests:
+
+    python -m unittest discover -s analysis -p "test_*.py" -v
 
 See [agent contract](docs/agents/README.md), [security policy](SECURITY.md), and [roadmap](ROADMAP.md).
