@@ -32,6 +32,20 @@ jobs:
       - name: Generate native platform scaffolding
         working-directory: client
         run: flutter create --platforms=android,windows,macos,linux --project-name aegis_client .
+      - name: Set Android compile SDK
+        if: matrix.target == 'android'
+        working-directory: client
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          gradle_file = Path("android/app/build.gradle.kts")
+          content = gradle_file.read_text()
+          marker = "compileSdk = flutter.compileSdkVersion"
+          if marker not in content:
+              raise SystemExit(f"Expected compileSdk declaration not found in {gradle_file}")
+          gradle_file.write_text(content.replace(marker, "compileSdk = 36", 1))
+          PY
       - name: Install Linux desktop dependencies
         if: matrix.target == 'linux'
         run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
