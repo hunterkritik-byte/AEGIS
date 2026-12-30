@@ -3,9 +3,6 @@ name: Generate Go module checksums
 on:
   push:
     branches: [main]
-    paths:
-      - "api/go.mod"
-      - "api/main.go"
   workflow_dispatch:
 
 permissions:
