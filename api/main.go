@@ -50,3 +50,14 @@ func main(){
  mux.HandleFunc("GET /v1/docs",func(w http.ResponseWriter,r *http.Request){writeJSON(w,200,response{"version":"0.2.0","auth":"Supabase access token in Authorization: Bearer","roles":"viewer, analyst, operator, admin","routes":[]string{"GET /healthz","GET /v1/status","GET /v1/me","POST /v1/inspections (analyst+)","GET /v1/inspections","GET /v1/findings"}})})
  port:=os.Getenv("PORT");if port==""{port="10000"};srv:=&http.Server{Addr:":"+port,Handler:mux,ReadHeaderTimeout:5*time.Second};fmt.Println("AEGIS API listening on :"+port);log.Fatal(srv.ListenAndServe())
 }
+
+// Handler is the lightweight Vercel entry point for the /api route.
+// The full authenticated API server runs separately on Render.
+func Handler(w http.ResponseWriter, r *http.Request) {
+ writeJSON(w, http.StatusOK, response{
+  "service": "aegis-api",
+  "status": "available",
+  "api_base": "https://aegis-api-6ess.onrender.com",
+  "message": "Use api_base for authenticated AEGIS API endpoints.",
+ })
+}
