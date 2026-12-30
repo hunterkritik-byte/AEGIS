@@ -97,6 +97,8 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+      - name: Generate SHA-256 checksums
+        run: sha256sum release-assets/* > release-assets/SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: release-assets/**/*
