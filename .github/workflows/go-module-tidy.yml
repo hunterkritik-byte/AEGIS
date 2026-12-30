@@ -1,0 +1,37 @@
+name: Generate Go module checksums
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/go.mod"
+      - "api/main.go"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Generate module checksums
+        working-directory: api
+        run: go mod tidy
+      - name: Commit go.sum when changed
+        run: |
+          if git diff --quiet -- api/go.sum; then
+            echo "go.sum is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add api/go.sum
+          git commit -m "Generate Go module checksums"
+          git push
