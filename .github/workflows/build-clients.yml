@@ -1,0 +1,99 @@
+name: Build AEGIS cross-platform preview
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux
+          - os: windows-latest
+            target: windows
+          - os: macos-latest
+            target: macos
+          - os: ubuntu-latest
+            target: android
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install Linux desktop dependencies
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - name: Enable desktop target
+        if: matrix.target != 'android'
+        run: flutter config --enable-${{ matrix.target }}-desktop
+      - name: Resolve packages
+        working-directory: client
+        run: flutter pub get
+      - name: Build Android APK
+        if: matrix.target == 'android'
+        working-directory: client
+        run: flutter build apk --debug
+      - name: Build Windows
+        if: matrix.target == 'windows'
+        working-directory: client
+        run: flutter build windows --release
+      - name: Build macOS
+        if: matrix.target == 'macos'
+        working-directory: client
+        run: flutter build macos --release
+      - name: Build Linux
+        if: matrix.target == 'linux'
+        working-directory: client
+        run: flutter build linux --release
+      - name: Package Windows
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: Compress-Archive -Path client/build/windows/x64/runner/Release/* -DestinationPath AEGIS-Windows-x64.zip
+      - name: Package macOS
+        if: matrix.target == 'macos'
+        run: ditto -c -k --sequesterRsrc --keepParent client/build/macos/Build/Products/Release/aegis_client.app AEGIS-macOS.zip
+      - name: Package Linux
+        if: matrix.target == 'linux'
+        run: tar -czf AEGIS-Linux-x64.tar.gz -C client/build/linux/x64/release bundle
+      - name: Upload Android artifact
+        if: matrix.target == 'android'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEGIS-Android-preview
+          path: client/build/app/outputs/flutter-apk/app-debug.apk
+      - name: Upload Windows artifact
+        if: matrix.target == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEGIS-Windows-x64
+          path: AEGIS-Windows-x64.zip
+      - name: Upload macOS artifact
+        if: matrix.target == 'macos'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEGIS-macOS
+          path: AEGIS-macOS.zip
+      - name: Upload Linux artifact
+        if: matrix.target == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEGIS-Linux-x64
+          path: AEGIS-Linux-x64.tar.gz
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/**/*
+          generate_release_notes: true
