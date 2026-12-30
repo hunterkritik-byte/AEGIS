@@ -1,29 +1,37 @@
 # AEGIS API
 
-A small Go HTTP control-plane API for the AEGIS project.
+Go HTTP API control plane. It is not yet a scanner or agent-dispatch service.
 
-## Run locally
+## Required server environment
 
-```sh
-go run .
-```
+Set these values in the Render Dashboard, not in Git:
 
-The server listens on `PORT` (default `10000`).
+- `DATABASE_URL` — Supabase Postgres connection string.
+- `SUPABASE_URL` — Supabase project URL.
+- `SUPABASE_ANON_KEY` — Supabase publishable/anon key.
+
+The server validates bearer tokens through Supabase Auth and loads the caller's role from `aegis.memberships`. Roles are `viewer`, `analyst`, `operator`, and `admin`. New users without a membership row are treated as viewers.
 
 ## Routes
 
-| Method | Route | Purpose |
+| Method | Route | Access |
 |---|---|---|
-| GET | `/healthz` | Render health check |
-| GET | `/v1` | API metadata |
-| GET | `/v1/status` | Integration status |
-| GET | `/v1/capabilities` | Honest capability availability |
-| GET | `/v1/docs` | Compact endpoint reference |
-| POST | `/v1/inspections` | Validate an explicitly authorized inspection request |
-| GET | `/v1/findings` | Findings endpoint (503 until storage is configured) |
+| GET | `/healthz` | Public |
+| GET | `/v1/status` | Public |
+| GET | `/v1/docs` | Public |
+| GET | `/v1/me` | Authenticated |
+| POST | `/v1/inspections` | Analyst, operator, admin |
+| GET | `/v1/inspections` | Authenticated; owner-scoped |
+| GET | `/v1/findings` | Authenticated; owner-scoped |
 
-## Safety and current limitations
+Pass the Supabase access token as `Authorization: Bearer <access_token>`.
 
-This service is a control-plane foundation, not a device scanner. It does not claim to inspect devices, detect malware, persist findings, or remediate systems. Inspection requests are validated but not executed until a supported AEGIS agent is connected. Findings remain unavailable until persistent storage is configured. Remediation is not exposed.
+## Important limits
 
-Only inspect devices and data you own or are explicitly authorized to assess. Do not put secrets, personal data, or device contents into API requests.
+- Inspection requests are stored as queued records. They do not trigger device access.
+- No device agent is connected or dispatched yet.
+- The Python evidence normalizer is a separate service and is not wired into the API.
+- Findings are currently a storage endpoint; no detection engine populates them.
+- Remediation is not implemented.
+
+Only inspect devices and data you own or are explicitly authorized to assess. Never send secrets or private device contents in API requests.
