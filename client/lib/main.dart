@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'scanner_page.dart';
 
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
@@ -55,9 +57,10 @@ class _DashboardPageState extends State<DashboardPage>{
  Future<void> logout()async{await Supabase.instance.client.auth.signOut();if(mounted)Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const LoginPage()),(_)=>false);}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('AEGIS workspace'),actions:[IconButton(onPressed:logout,icon:const Icon(Icons.logout),tooltip:'Sign out')]),body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(20),children:[
  Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Workspace status',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),const SizedBox(height:8),Text(status),if(role.isNotEmpty)Text('Your role: $role'),if(error!=null)Text(error!,style:const TextStyle(color:Colors.orangeAccent))]))),
+ if(Platform.isWindows)Card(child:ListTile(leading:const Icon(Icons.shield_outlined),title:const Text('Local malware scan'),subtitle:const Text('Choose a file or folder and scan it on this Windows PC with ClamAV.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const LocalScannerPage())))),
  const SizedBox(height:16),const Text('Inspection requests',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:8),
  if(inspections.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('No saved inspection requests. The device agent is not connected yet.'))),
  ...inspections.map((v)=>Card(child:ListTile(title:Text(v['target']??'Target'),subtitle:Text(v['status']??'Unknown'),leading:const Icon(Icons.devices_other)))),
- const SizedBox(height:18),const Text('Safety status',style:TextStyle(fontWeight:FontWeight.bold)),const Text('This preview does not inspect devices, detect malware, or remove files. It only displays API state and saved requests.'),
+ const SizedBox(height:18),const Text('Safety status',style:TextStyle(fontWeight:FontWeight.bold)),Text(Platform.isWindows?'The local scanner runs on this Windows PC using the installed ClamAV engine. It does not delete, quarantine, repair, or upload files. The workspace API still does not dispatch device inspections.':'This preview only displays API state and saved requests. Local scanning is currently available in the Windows desktop build only.'),
  ]))));
 }
