@@ -76,8 +76,8 @@ class _LocalScannerPageState extends State<LocalScannerPage> {
         '--max-scantime=600000',
         target,
       ]);
-      final stdoutFuture = process.stdout.transform(utf8.decoder).join();
-      final stderrFuture = process.stderr.transform(utf8.decoder).join();
+      final stdoutFuture = process.stdout.transform(systemEncoding.decoder).join();
+      final stderrFuture = process.stderr.transform(systemEncoding.decoder).join();
       int exitCode;
       try {
         exitCode = await process.exitCode.timeout(const Duration(minutes: 10, seconds: 15));
