@@ -11,7 +11,7 @@ quarantine, repair, or upload files.
 - A current ClamAV signature database, updated with freshclam or the supported platform updater
 - clamscan available on PATH
 
-Keep your existing endpoint protection enabled and keep ClamAV signatures updated.
+Keep your existing endpoint protection enabled and keep ClamAV signatures updated. Each scan report records the ClamAV engine version, signature database version and database timestamp when ClamAV exposes them. A database timestamp older than seven days is marked `stale`; missing or unparseable metadata is marked `unknown`. Update signatures before relying on a scan. The seven-day threshold is a conservative AEGIS warning, not a guarantee of signature quality.
 
 ## Run a scan
 
@@ -45,7 +45,7 @@ that max-scansize applies to container contents.
 - The scanner uses argument arrays, not a shell.
 - A top-level symbolic link is rejected.
 - Scan execution has a configurable time limit and resource caps.
-- Malware detections and limit-exceeded warnings are reported separately for human review. No file is changed.
+- Malware detections, limit-exceeded warnings, and signature freshness are reported separately for human review. No file is changed.
 - This is not real-time protection and does not provide complete malware coverage.
 
 ## Tests
