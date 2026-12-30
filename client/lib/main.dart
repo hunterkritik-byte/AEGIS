@@ -18,7 +18,7 @@ class AegisApp extends StatelessWidget {
 class SetupPage extends StatefulWidget { const SetupPage({super.key}); @override State<SetupPage> createState()=>_SetupPageState(); }
 class _SetupPageState extends State<SetupPage> {
  final api=TextEditingController(text:'https://aegis-api-6ess.onrender.com');
- final url=TextEditingController(); final key=TextEditingController();
+ final url=TextEditingController(text:'https://sodcolgsnsdnehalwcjn.supabase.co'); final key=TextEditingController(text:'sb_publishable_SsCkHnZR-rQleFLp6uL6eA_jCN5JhAR');
  bool busy=false; String? error;
  @override void initState(){super.initState();_load();}
  Future<void> _load() async {final p=await SharedPreferences.getInstance();api.text=p.getString('api')??api.text;url.text=p.getString('supabaseUrl')??'';key.text=p.getString('anonKey')??'';if(url.text.isNotEmpty&&key.text.isNotEmpty){try{await Supabase.initialize(url:url.text,anonKey:key.text);if(mounted)Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>const LoginPage()));}catch(_){}}}
