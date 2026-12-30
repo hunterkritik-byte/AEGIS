@@ -23,16 +23,21 @@ Windows PowerShell:
 
     python .\analysis\scanner.py "$env:USERPROFILE\Downloads" --report .\aegis-scan-report.json
 
-Exit codes: 0 = no detection reported, 1 = one or more detections, 2 = scan could not complete. A clean result is not a guarantee that files are safe.
+Exit codes: 0 = no detection or limit warning reported, 1 = detection or scan-limit warning, 2 = scan could not complete. A clean result is not a guarantee that files are safe. A `scan_incomplete` status means at least one item exceeded a configured limit; it is not classified as malware.
 
 ## Resource limits
 
 To avoid unexpectedly long or resource-intensive scans, the wrapper currently
-caps an individual file at 100 MB, total scan size at 500 MB, and the number
-of files at 10,000. ClamAV is instructed to alert when a configured limit is
-exceeded. The engine scan-time limit is at most 600 seconds, with an outer
-process timeout. Reports include these limits. Files skipped due to limits
-must not be treated as fully inspected.
+limits an individual file to 100 MB, data extracted from each container to
+500 MB, and files extracted from each container to 10,000. ClamAV is instructed
+to alert when a configured limit is exceeded. Its `--max-scantime` argument
+uses milliseconds, so the configured time cap is converted from seconds to
+milliseconds before invocation. The outer process also has a timeout.
+
+These are per-file or per-container limits, not a total cap on all files in a
+selected directory. Files skipped due to limits must not be treated as fully
+inspected. ClamAV documents that its max-filesize limit can skip files, and
+that max-scansize applies to container contents.
 
 ## Safety model
 
@@ -40,7 +45,7 @@ must not be treated as fully inspected.
 - The scanner uses argument arrays, not a shell.
 - A top-level symbolic link is rejected.
 - Scan execution has a configurable time limit and resource caps.
-- Detections are reported for human review. No file is changed.
+- Malware detections and limit-exceeded warnings are reported separately for human review. No file is changed.
 - This is not real-time protection and does not provide complete malware coverage.
 
 ## Tests
