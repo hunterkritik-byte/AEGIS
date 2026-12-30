@@ -52,6 +52,7 @@ func main(){
 }
 
 // Handler is the lightweight Vercel entry point for the /api route.
+// Dependency checksums are maintained by go-module-tidy.yml.
 // The full authenticated API server runs separately on Render.
 func Handler(w http.ResponseWriter, r *http.Request) {
  writeJSON(w, http.StatusOK, response{
