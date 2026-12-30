@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,7 @@ class _LocalScannerPageState extends State<LocalScannerPage> {
   Map<String, dynamic>? report;
 
   Future<void> chooseFolder() async {
-    final path = await FilePicker.platform.getDirectoryPath(
+    final path = await FilePicker.getDirectoryPath(
       dialogTitle: 'Choose a folder to scan',
     );
     if (path != null && mounted) {
@@ -36,12 +37,10 @@ class _LocalScannerPageState extends State<LocalScannerPage> {
   }
 
   Future<void> chooseFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
-      withData: false,
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Choose a file to scan',
     );
-    final path = result?.files.single.path;
+    final path = result?.path;
     if (path != null && mounted) {
       setState(() {
         targetPath = path;
@@ -157,17 +156,16 @@ class _LocalScannerPageState extends State<LocalScannerPage> {
   Future<void> saveReport() async {
     final current = report;
     if (current == null) return;
-    final path = await FilePicker.platform.saveFile(
+    final bytes = Uint8List.fromList(
+      utf8.encode(const JsonEncoder.withIndent('  ').convert(current)),
+    );
+    final output = await FilePicker.saveFile(
       dialogTitle: 'Save AEGIS scan report',
       fileName: 'aegis-scan-report.json',
-      type: FileType.custom,
-      allowedExtensions: ['json'],
+      bytes: bytes,
     );
-    if (path == null) return;
+    if (output == null) return;
     try {
-      await File(path).writeAsString(
-        const JsonEncoder.withIndent('  ').convert(current),
-      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Scan report saved.')),
