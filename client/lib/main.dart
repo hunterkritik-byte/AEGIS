@@ -62,5 +62,5 @@ class _DashboardPageState extends State<DashboardPage>{
  if(inspections.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('No saved inspection requests. The device agent is not connected yet.'))),
  ...inspections.map((v)=>Card(child:ListTile(title:Text(v['target']??'Target'),subtitle:Text(v['status']??'Unknown'),leading:const Icon(Icons.devices_other)))),
  const SizedBox(height:18),const Text('Safety status',style:TextStyle(fontWeight:FontWeight.bold)),Text(Platform.isWindows?'The local scanner runs on this Windows PC using the installed ClamAV engine. It does not delete, quarantine, repair, or upload files. The workspace API still does not dispatch device inspections.':'This preview only displays API state and saved requests. Local scanning is currently available in the Windows desktop build only.'),
- ]))));
+ ])));
 }
