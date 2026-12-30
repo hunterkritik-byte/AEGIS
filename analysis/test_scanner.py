@@ -27,7 +27,6 @@ class ScannerTests(unittest.TestCase):
 
     def test_stale_signatures_are_flagged(self):
         old = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%a %b %d %H:%M:%S %Y")
-        result = engine_metadata("/usr/bin/clamscan")
         with patch("scanner.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=f"ClamAV 1.4.3/27000/{old}", stderr="")):
             result = engine_metadata("/usr/bin/clamscan")
         self.assertEqual(result["signature_status"], "stale")
