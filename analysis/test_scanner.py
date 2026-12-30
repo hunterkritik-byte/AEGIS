@@ -5,12 +5,15 @@ from unittest.mock import patch
 from scanner import scan_path
 
 class ScannerTests(unittest.TestCase):
-    def test_clean_scan(self):
+    def test_clean_scan_and_resource_limits(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch("scanner.shutil.which", return_value="/usr/bin/clamscan"), patch("scanner.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")):
+            with patch("scanner.shutil.which", return_value="/usr/bin/clamscan"), patch("scanner.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")) as run:
                 report = scan_path(Path(directory))
         self.assertEqual(report["status"], "no_threats_detected")
         self.assertEqual(report["remediation"], "none")
+        self.assertIn("--alert-exceeds-max", run.call_args.args[0])
+        self.assertIn("--max-scansize=500M", run.call_args.args[0])
+        self.assertEqual(report["limits"]["max_files"], "10000")
 
     def test_detection(self):
         with tempfile.TemporaryDirectory() as directory:
