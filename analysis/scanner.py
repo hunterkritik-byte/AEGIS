@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+MAX_FILE_SIZE = "100M"
+MAX_SCAN_SIZE = "500M"
+MAX_FILES = "10000"
+
 def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
     supplied = target.expanduser()
     if supplied.is_symlink():
@@ -16,9 +20,15 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
     executable = shutil.which("clamscan")
     if not executable:
         raise RuntimeError("ClamAV clamscan was not found. Install ClamAV, update its signatures, and ensure clamscan is available on PATH.")
-    command = [executable, "--infected", "--no-summary", "--recursive", str(path)]
+    engine_limit = min(timeout, 600)
+    command = [
+        executable, "--infected", "--no-summary", "--recursive",
+        "--alert-exceeds-max", f"--max-filesize={MAX_FILE_SIZE}",
+        f"--max-scansize={MAX_SCAN_SIZE}", f"--max-files={MAX_FILES}",
+        f"--max-scantime={engine_limit}", str(path),
+    ]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout, check=False)
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout + 15, check=False)
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"Scan exceeded the {timeout}-second safety limit.") from exc
     output = (result.stdout or "") + (result.stderr or "")
@@ -35,8 +45,9 @@ def scan_path(target: Path, timeout: int = 900) -> dict[str, Any]:
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "status": "threats_detected" if detections else "no_threats_detected",
         "detections": detections, "detection_count": len(detections),
+        "limits": {"max_file_size": MAX_FILE_SIZE, "max_total_scan_size": MAX_SCAN_SIZE, "max_files": MAX_FILES, "max_engine_scan_seconds": engine_limit},
         "remediation": "none",
-        "note": "No detection means ClamAV reported none with the installed signatures; it does not prove the path is malware-free."
+        "note": "No detection means ClamAV reported none with the installed signatures; it does not prove the path is malware-free. Files beyond scan limits may not be fully inspected."
     }
 
 def main() -> int:
